@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Compteur de prières</title>
+    <style>
+      :root {
+        --bg-dark: #050814;
+        --card-bg: #0b1020;
+        --accent-green: #39ff14;
+        --accent-blue: #00a9e0;
+        --text-main: #e0f4ff;
+        --text-muted: #7b8ba5;
+        --danger: #ff3366;
+        --warning: #ffb347;
+        --shadow-strong: 0 0 40px rgba(0, 169, 224, 0.4);
+        --radius-lg: 18px;
+        --radius-pill: 999px;
+        --transition-fast: 0.2s ease-out;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: radial-gradient(circle at top, #0b1020 0, #02030a 45%, #000 100%);
+        color: var(--text-main);
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: stretch;
+        padding: 12px;
+      }
+
+      .app-shell {
+        width: 100%;
+        max-width: 900px; /* pour tablette/petit desktop */
+        background: linear-gradient(145deg, #050814, #050814ee);
+        border-radius: 24px;
+        box-shadow: 0 0 0 1px rgba(0, 169, 224, 0.25), var(--shadow-strong);
+        padding: 16px 14px 18px;
+        position: relative;
+        overflow: hidden;
+        margin: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .app-shell::before {
+        content: "";
+        position: absolute;
+        inset: -40%;
+        background: radial-gradient(circle at 0 0, rgba(57, 255, 20, 0.08) 0, transparent 55%),
+          radial-gradient(circle at 100% 0, rgba(0, 169, 224, 0.12) 0, transparent 55%);
+        opacity: 0.9;
+        pointer-events: none;
+        z-index: -1;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .title-block {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      h1 {
+        font-size: 1.05rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      h1 span.logo-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 30% 30%, #fff, #39ff14);
+        box-shadow: 0 0 16px rgba(57, 255, 20, 0.9);
+      }
+
+      .subtitle {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+      }
+
+      .today-pill {
+        padding: 4px 10px;
+        border-radius: var(--radius-pill);
+        border: 1px solid rgba(0, 169, 224, 0.55);
+        color: var(--accent-blue);
+        font-size: 0.76rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: linear-gradient(135deg, #050814, #0b1020);
+        box-shadow: 0 0 12px rgba(0, 169, 224, 0.35);
+        white-space: nowrap;
+      }
+
+      .today-pill-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--accent-green);
+        box-shadow: 0 0 10px rgba(57, 255, 20, 0.9);
+      }
+
+      /* Layout principal responsive: mobile = colonne, tablette+ = 2 colonnes */
+      .layout-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+        align-items: flex-start;
+      }
+
+      @media (min-width: 768px) {
+        .layout-grid {
+          grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+          gap: 16px;
+        }
+      }
+
+      main {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      /* Carte compteur */
+      .counter-card {
+        padding: 12px 12px 16px;
+        border-radius: 20px;
+        background: radial-gradient(circle at top, #111932, #050814 55%);
+        border: 1px solid rgba(0, 169, 224, 0.4);
+        box-shadow: 0 0 30px rgba(0, 169, 224, 0.45);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .counter-label {
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+      }
+
+      .counter-main {
+        position: relative;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .counter-circle {
+        width: min(220px, 68vw);
+        height: min(220px, 68vw);
+        border-radius: 50%;
+        border: 2px solid rgba(0, 169, 224, 0.4);
+        background: radial-gradient(circle at 30% 20%, #17264a, #050814 70%);
+        box-shadow: 0 0 22px rgba(0, 169, 224, 0.7), 0 0 40px rgba(57, 255, 20, 0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        position: relative;
+        transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+        overflow: hidden;
+      }
+
+      .counter-circle::before {
+        content: "";
+        position: absolute;
+        inset: 6px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 30% 0, rgba(57, 255, 20, 0.25), transparent 65%),
+          radial-gradient(circle at 70% 100%, rgba(0, 169, 224, 0.35), transparent 70%);
+        opacity: 0.95;
+        pointer-events: none;
+      }
+
+      .counter-circle:active {
+        transform: scale(0.98);
+        box-shadow: 0 0 14px rgba(0, 169, 224, 0.6), 0 0 24px rgba(57, 255, 20, 0.3);
+      }
+
+      .counter-value {
+        position: relative;
+        font-size: clamp(2.3rem, 7vw, 2.9rem);
+        font-weight: 700;
+        color: var(--accent-green);
+        text-shadow: 0 0 14px rgba(57, 255, 20, 0.8), 0 0 22px rgba(0, 169, 224, 0.65);
+      }
+
+      .counter-hint {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        text-align: center;
+        padding: 0 8px;
+      }
+
+      /* Stats / CTA row */
+      .stats-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 2px;
+        width: 100%;
+      }
+
+      .stat-chip {
+        border-radius: 14px;
+        padding: 6px 8px;
+        font-size: 0.7rem;
+        background: linear-gradient(135deg, #050814, #0d1326);
+        border: 1px solid rgba(0, 169, 224, 0.35);
+        color: var(--text-muted);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-height: 46px;
+      }
+
+      .stat-chip span.value {
+        font-size: 0.9rem;
+        color: var(--accent-blue);
+        font-weight: 600;
+      }
+
+      .stat-chip span.value.positive {
+        color: var(--accent-green);
+      }
+
+      .stat-chip span.value.negative {
+        color: var(--danger);
+      }
+
+      .stat-chip span.label {
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-size: 0.65rem;
+      }
+
+      .cta-btn {
+        border-radius: 14px;
+        padding: 8px 10px;
+        border: 1px solid rgba(57, 255, 20, 0.75);
+        background: linear-gradient(145deg, rgba(57, 255, 20, 0.12), rgba(57, 255, 20, 0.06));
+        color: var(--accent-green);
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        cursor: pointer;
+        box-shadow: 0 0 14px rgba(57, 255, 20, 0.5);
+        transition: background var(--transition-fast), transform var(--transition-fast),
+          box-shadow var(--transition-fast);
+        text-align: center;
+      }
+
+      .cta-btn:hover {
+        background: linear-gradient(145deg, rgba(57, 255, 20, 0.22), rgba(57, 255, 20, 0.12));
+        transform: translateY(-1px);
+        box-shadow: 0 0 18px rgba(57, 255, 20, 0.7);
+      }
+
+      .cta-btn:active {
+        transform: translateY(0);
+        box-shadow: 0 0 10px rgba(57, 255, 20, 0.5);
+      }
+
+      .section-title {
+        margin-top: 4px;
+        margin-bottom: 6px;
+        font-size: 0.9rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      .section-title small {
+        font-size: 0.7rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+
+      .table-wrapper {
+        max-height: 260px;
+        overflow: auto;
+        border-radius: 14px;
+        border: 1px solid rgba(0, 169, 224, 0.3);
+        background: linear-gradient(180deg, #050814, #050814ee);
+        box-shadow: 0 0 18px rgba(0, 169, 224, 0.3);
+        scrollbar-width: thin;
+        scrollbar-color: rgba(0, 169, 224, 0.6) transparent;
+      }
+
+      .table-wrapper::-webkit-scrollbar {
+        width: 5px;
+      }
+      .table-wrapper::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .table-wrapper::-webkit-scrollbar-thumb {
+        background: rgba(0, 169, 224, 0.6);
+        border-radius: 999px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.78rem;
+        min-width: 100%;
+      }
+
+      thead {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: linear-gradient(90deg, #050814, #071025);
+      }
+
+      th,
+      td {
+        padding: 7px 6px;
+        text-align: left;
+        white-space: nowrap;
+      }
+
+      th {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--text-muted);
+        border-bottom: 1px solid rgba(0, 169, 224, 0.4);
+      }
+
+      tbody tr:nth-child(even) {
+        background: rgba(5, 8, 20, 0.86);
+      }
+
+      tbody tr:nth-child(odd) {
+        background: rgba(8, 12, 30, 0.9);
+      }
+
+      tbody tr:hover {
+        background: radial-gradient(circle at left, rgba(0, 169, 224, 0.18), transparent 55%);
+      }
+
+      td.date-cell {
+        font-weight: 500;
+        color: var(--accent-blue);
+      }
+
+      td.count-cell {
+        font-weight: 600;
+        color: var(--accent-green);
+      }
+
+      td.progress-cell {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .progress-positive {
+        color: var(--accent-green);
+      }
+
+      .progress-negative {
+        color: var(--danger);
+      }
+
+      .progress-neutral {
+        color: var(--text-muted);
+      }
+
+      .actions-cell {
+        display: flex;
+        gap: 4px;
+      }
+
+      .btn-icon {
+        border: none;
+        border-radius: 999px;
+        padding: 3px 7px;
+        font-size: 0.68rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        background: #0b1020;
+        color: var(--text-main);
+        border: 1px solid rgba(0, 169, 224, 0.5);
+        transition: background var(--transition-fast), transform var(--transition-fast),
+          box-shadow var(--transition-fast), border-color var(--transition-fast);
+      }
+
+      .btn-icon span {
+        display: none; /* en mobile, on affiche surtout l'icône */
+      }
+
+      @media (min-width: 480px) {
+        .btn-icon span {
+          display: inline;
+        }
+      }
+
+      .btn-icon-edit {
+        color: var(--accent-blue);
+      }
+
+      .btn-icon-edit:hover {
+        background: rgba(0, 169, 224, 0.16);
+        box-shadow: 0 0 10px rgba(0, 169, 224, 0.6);
+        transform: translateY(-0.5px);
+      }
+
+      .btn-icon-delete {
+        color: var(--danger);
+        border-color: rgba(255, 51, 102, 0.7);
+      }
+
+      .btn-icon-delete:hover {
+        background: rgba(255, 51, 102, 0.16);
+        box-shadow: 0 0 10px rgba(255, 51, 102, 0.6);
+        transform: translateY(-0.5px);
+      }
+
+      /* Carte hadith */
+      .hadith-card {
+        margin-top: 4px;
+        padding: 10px 10px 12px;
+        border-radius: 18px;
+        background: radial-gradient(circle at top left, #12263c, #050814 60%);
+        border: 1px solid rgba(0, 169, 224, 0.5);
+        box-shadow: 0 0 22px rgba(0, 169, 224, 0.35);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .hadith-title {
+        font-size: 0.86rem;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        color: var(--accent-blue);
+      }
+
+      .hadith-text {
+        font-size: 0.78rem;
+        line-height: 1.5;
+        color: var(--text-main);
+      }
+
+      .hadith-ref {
+        font-size: 0.72rem;
+        color: var(--text-muted);
+      }
+
+      /* Modal / popup system & divers : inchangé */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.78);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.18s ease-out;
+      }
+
+      .modal-backdrop.active {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .modal {
+        width: min(420px, 92vw);
+        background: linear-gradient(145deg, #050814, #0b1020);
+        border-radius: 18px;
+        border: 1px solid rgba(0, 169, 224, 0.7);
+        box-shadow: 0 0 26px rgba(0, 169, 224, 0.8), 0 0 35px rgba(57, 255, 20, 0.4);
+        padding: 14px 14px 12px;
+        transform: translateY(10px) scale(0.98);
+        opacity: 0;
+        transition: transform 0.18s ease-out, opacity 0.18s ease-out;
+      }
+
+      .modal-backdrop.active .modal {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+      }
+
+      .modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 6px;
+      }
+
+      .modal-title {
+        font-size: 0.9rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--accent-blue);
+      }
+
+      .modal-body {
+        font-size: 0.82rem;
+        color: var(--text-main);
+        margin-bottom: 10px;
+      }
+
+      .modal-body p {
+        margin-bottom: 8px;
+      }
+
+      .modal-body label {
+        display: block;
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        margin-bottom: 4px;
+      }
+
+      .modal-body input[type="number"] {
+        width: 100%;
+        border-radius: 999px;
+        border: 1px solid rgba(0, 169, 224, 0.7);
+        background: #050814;
+        color: var(--text-main);
+        padding: 6px 10px;
+        font-size: 0.85rem;
+        outline: none;
+        box-shadow: 0 0 10px rgba(0, 169, 224, 0.4);
+      }
+
+      .modal-body input[type="number"]::placeholder {
+        color: var(--text-muted);
+      }
+
+      .modal-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
+      .btn {
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 0.78rem;
+        cursor: pointer;
+        border: none;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        transition: background var(--transition-fast), transform var(--transition-fast),
+          box-shadow var(--transition-fast);
+      }
+
+      .btn-ghost {
+        background: transparent;
+        color: var(--text-muted);
+        border: 1px solid rgba(123, 139, 165, 0.6);
+      }
+
+      .btn-ghost:hover {
+        background: rgba(123, 139, 165, 0.2);
+        transform: translateY(-0.3px);
+      }
+
+      .btn-primary {
+        background: linear-gradient(135deg, #00a9e0, #39ff14);
+        color: #050814;
+        box-shadow: 0 0 16px rgba(0, 169, 224, 0.8);
+      }
+
+      .btn-primary:hover {
+        box-shadow: 0 0 22px rgba(0, 169, 224, 0.9);
+        transform: translateY(-0.3px);
+      }
+
+      .btn-danger {
+        background: linear-gradient(135deg, #ff3366, #ff7744);
+        color: #050814;
+        box-shadow: 0 0 16px rgba(255, 51, 102, 0.8);
+      }
+
+      .btn-danger:hover {
+        box-shadow: 0 0 22px rgba(255, 51, 102, 0.9);
+        transform: translateY(-0.3px);
+      }
+
+      .close-x {
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        cursor: pointer;
+        font-size: 1.1rem;
+        line-height: 1;
+        padding: 0 2px;
+      }
+
+      .message-bar {
+        margin-top: 2px;
+        font-size: 0.76rem;
+        color: var(--text-muted);
+        text-align: center;
+        min-height: 16px;
+      }
+
+      /* Ajustements extra petits écrans */
+      @media (max-width: 480px) {
+        body {
+          padding: 8px;
+        }
+
+        .app-shell {
+          border-radius: 18px;
+          padding: 12px 10px 14px;
+        }
+
+        header {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+
+        .today-pill {
+          align-self: flex-start;
+        }
+
+        .stats-row {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .stats-row .cta-btn {
+          grid-column: span 2;
+        }
+
+        .table-wrapper {
+          max-height: 220px;
+        }
+
+        th,
+        td {
+          padding: 6px 4px;
+        }
+      }
+
+      @media (min-width: 560px) {
+        .app-shell {
+          padding: 18px 18px 18px;
+        }
+
+        .counter-card {
+          padding: 14px 16px 18px;
+        }
+
+        .stats-row {
+          gap: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header>
+        <div class="title-block">
+          <h1>
+            <span class="logo-dot"></span>
+            Compteur de prières
+          </h1>
+          <div class="subtitle" id="subtitleText">
+            Cliquez sur le cercle pour ajouter une invocation.
+          </div>
+        </div>
+        <div class="today-pill" id="todayPill">
+          <span class="today-pill-dot"></span>
+          <span id="todayDateLabel"></span>
+        </div>
+      </header>
+
+      <main>
+        <div class="layout-grid">
+          <section class="counter-card">
+            <div class="counter-label">Session du jour</div>
+            <div class="counter-main">
+              <button id="bigCounterBtn" class="counter-circle" type="button">
+                <span id="counterValue" class="counter-value">0</span>
+              </button>
+            </div>
+            <div class="counter-hint">Un clic = une prière sur le Prophète ﷺ.</div>
+
+            <div class="stats-row">
+              <div class="stat-chip">
+                <span class="label">Aujourd'hui</span>
+                <span class="value" id="todayCountChip">0</span>
+              </div>
+              <div class="stat-chip">
+                <span class="label">Derniére session</span>
+                <span class="value" id="lastCountChip">–</span>
+              </div>
+              <button id="saveSessionBtn" class="cta-btn" type="button">
+                <span>Valider la journée</span>
+              </button>
+            </div>
+
+            <div class="stats-row" style="margin-top: 6px">
+              <div class="stat-chip" style="grid-column: span 3">
+                <span class="label">Progression vs derniére session</span>
+                <span class="value" id="progressChip">–</span>
+              </div>
+            </div>
+
+            <div class="hadith-card">
+              <div class="hadith-title">Bienfaits de la prière sur le Prophète ﷺ</div>
+              <div class="hadith-text">
+                Allah a dit dans la sourate Al Ahzab n°33 verset 56 (traduction rapprochée du sens
+                du verset) : « Certes Allah et Ses anges prient sur le Prophète (*). Ô vous les
+                croyants ! Priez sur lui et adressez-lui vos salutations ».
+                <br />
+              </div>
+              <div class="hadith-ref">
+                Imam Al-Bukhari a rapporté dans un Hadith : «Celui qui prie sur moi une seule fois,
+                Allah lui en décuplera la récompense». Imam Muslim a rapporté que le Prophète a dit:
+                « Quiconque prie sur moi une fois, Allah priera sur lui dix fois en retour».
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <div class="section-title">
+              <span>Récapitulatif des journées</span>
+              <small>Stocké dans votre navigateur</small>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Clics</th>
+                    <th>Progression</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="daysTableBody">
+                  <!-- lignes dynamiques -->
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <div id="messageBar" class="message-bar"></div>
+      </main>
+    </div>
+
+    <!-- Modal générique -->
+    <div id="modalBackdrop" class="modal-backdrop">
+      <div class="modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <div class="modal-title" id="modalTitle">Titre</div>
+          <button type="button" class="close-x" id="modalCloseBtn">&times;</button>
+        </div>
+        <div class="modal-body" id="modalBody">
+          <!-- contenu dynamique -->
+        </div>
+        <div class="modal-footer" id="modalFooter">
+          <!-- boutons dynamiques -->
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const STORAGE_KEY = "prayer_clicker_days_v1";
+
+      const bigCounterBtn = document.getElementById("bigCounterBtn");
+      const counterValue = document.getElementById("counterValue");
+      const todayCountChip = document.getElementById("todayCountChip");
+      const lastCountChip = document.getElementById("lastCountChip");
+      const progressChip = document.getElementById("progressChip");
+      const saveSessionBtn = document.getElementById("saveSessionBtn");
+      const daysTableBody = document.getElementById("daysTableBody");
+      const todayDateLabel = document.getElementById("todayDateLabel");
+      const subtitleText = document.getElementById("subtitleText");
+      const messageBar = document.getElementById("messageBar");
+
+      const modalBackdrop = document.getElementById("modalBackdrop");
+      const modalTitle = document.getElementById("modalTitle");
+      const modalBody = document.getElementById("modalBody");
+      const modalFooter = document.getElementById("modalFooter");
+      const modalCloseBtn = document.getElementById("modalCloseBtn");
+
+      let state = {
+        days: [],
+        todayCount: 0,
+      };
+
+      function formatDateLabel(dateStr) {
+        const d = new Date(dateStr);
+        if (Number.isNaN(d.getTime())) return dateStr;
+        return d.toLocaleDateString("fr-FR", {
+          weekday: "short",
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        });
+      }
+
+      function getTodayISO() {
+        return new Date().toISOString().slice(0, 10);
+      }
+
+      function loadState() {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          state.days = [];
+        } else {
+          try {
+            const parsed = JSON.parse(raw);
+            state.days = Array.isArray(parsed) ? parsed : [];
+          } catch (e) {
+            state.days = [];
+          }
+        }
+        state.todayCount = 0;
+      }
+
+      function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.days));
+      }
+
+      function getLastDayBefore(dateStr) {
+        const sorted = [...state.days].sort((a, b) => a.date.localeCompare(b.date));
+        let last = null;
+        for (const d of sorted) {
+          if (d.date < dateStr) {
+            last = d;
+          } else if (d.date === dateStr) {
+            continue;
+          } else {
+            break;
+          }
+        }
+        return last;
+      }
+
+      function getPercentageChange(oldValue, newValue) {
+        if (oldValue === 0) {
+          return newValue === 0 ? 0 : 100;
+        }
+        const diff = newValue - oldValue;
+        return (diff / oldValue) * 100;
+      }
+
+      function updateHeaderStats() {
+        counterValue.textContent = state.todayCount;
+        todayCountChip.textContent = state.todayCount;
+
+        const today = getTodayISO();
+        const last = getLastDayBefore(today);
+        if (!last) {
+          lastCountChip.textContent = "–";
+          progressChip.textContent = "–";
+          progressChip.className = "value";
+          subtitleText.textContent = "Première session enregistrée pour aujourd'hui.";
+          return;
+        }
+
+        lastCountChip.textContent = last.count;
+        const pct = getPercentageChange(last.count, state.todayCount);
+        const rounded = Math.round(pct);
+
+        let cssClass = "value progress-neutral";
+        let text = "0 %";
+
+        if (rounded > 0) {
+          cssClass = "value positive";
+          text = "+" + rounded + " %";
+          subtitleText.textContent = "Tu as amélioré ta session par rapport à la dernière.";
+        } else if (rounded < 0) {
+          cssClass = "value negative";
+          text = rounded + " %";
+          subtitleText.textContent =
+            "Session plus légère que la dernière, l'important est la constance.";
+        } else {
+          cssClass = "value progress-neutral";
+          text = "0 %";
+          subtitleText.textContent = "Même niveau que la dernière session.";
+        }
+
+        progressChip.textContent = text;
+        progressChip.className = cssClass;
+      }
+
+      function renderTable() {
+        daysTableBody.innerHTML = "";
+        const sorted = [...state.days].sort((a, b) => b.date.localeCompare(a.date));
+
+        sorted.forEach((day) => {
+          const originalIndex = state.days.findIndex((d) => d.date === day.date);
+
+          const prev = getLastDayBefore(day.date);
+          let pctText = "–";
+          let pctClass = "progress-neutral";
+          if (prev) {
+            const pct = getPercentageChange(prev.count, day.count);
+            const rounded = Math.round(pct);
+            if (rounded > 0) {
+              pctText = "+" + rounded + " %";
+              pctClass = "progress-positive";
+            } else if (rounded < 0) {
+              pctText = rounded + " %";
+              pctClass = "progress-negative";
+            } else {
+              pctText = "0 %";
+              pctClass = "progress-neutral";
+            }
+          }
+
+          const tr = document.createElement("tr");
+
+          const tdDate = document.createElement("td");
+          tdDate.className = "date-cell";
+          tdDate.textContent = formatDateLabel(day.date);
+
+          const tdCount = document.createElement("td");
+          tdCount.className = "count-cell";
+          tdCount.textContent = day.count;
+
+          const tdProgress = document.createElement("td");
+          tdProgress.className = "progress-cell " + pctClass;
+          tdProgress.textContent = pctText;
+
+          const tdActions = document.createElement("td");
+          tdActions.className = "actions-cell";
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "btn-icon btn-icon-edit";
+          editBtn.innerHTML = "✏️ <span>Modifier</span>";
+          editBtn.addEventListener("click", () => {
+            openEditModal(originalIndex);
+          });
+
+          const deleteBtn = document.createElement("button");
+          deleteBtn.type = "button";
+          deleteBtn.className = "btn-icon btn-icon-delete";
+          deleteBtn.innerHTML = "🗑️ <span>Supprimer</span>";
+          deleteBtn.addEventListener("click", () => {
+            openDeleteModal(originalIndex);
+          });
+
+          tdActions.appendChild(editBtn);
+          tdActions.appendChild(deleteBtn);
+
+          tr.appendChild(tdDate);
+          tr.appendChild(tdCount);
+          tr.appendChild(tdProgress);
+          tr.appendChild(tdActions);
+
+          daysTableBody.appendChild(tr);
+        });
+      }
+
+      function renderAll() {
+        updateHeaderStats();
+        renderTable();
+      }
+
+      function setMessage(msg) {
+        messageBar.textContent = msg || "";
+      }
+
+      function openModal({ title, bodyHTML, footerButtons }) {
+        modalTitle.textContent = title;
+        modalBody.innerHTML = bodyHTML || "";
+        modalFooter.innerHTML = "";
+
+        (footerButtons || []).forEach((btnCfg) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = btnCfg.label;
+          button.className = "btn " + (btnCfg.className || "");
+          button.addEventListener("click", btnCfg.onClick);
+          modalFooter.appendChild(button);
+        });
+
+        modalBackdrop.classList.add("active");
+      }
+
+      function closeModal() {
+        modalBackdrop.classList.remove("active");
+      }
+
+      function handleClick() {
+        state.todayCount += 1;
+        updateHeaderStats();
+        setMessage("");
+      }
+
+      function handleSaveSession() {
+        const today = getTodayISO();
+
+        if (state.todayCount <= 0) {
+          openModal({
+            title: "Rien à enregistrer",
+            bodyHTML:
+              "<p>Le compteur du jour est à <strong>0</strong>. Ajoute quelques prières avant de valider la journée.</p>",
+            footerButtons: [
+              {
+                label: "OK",
+                className: "btn-primary",
+                onClick: () => closeModal(),
+              },
+            ],
+          });
+          return;
+        }
+
+        const existingIndex = state.days.findIndex((d) => d.date === today);
+        const existing = existingIndex >= 0 ? state.days[existingIndex] : null;
+
+        let bodyHTML = "";
+        if (existing) {
+          bodyHTML = `
+          <p>Une session existe déjà pour aujourd'hui (${formatDateLabel(today)}).</p>
+          <p>Ancienne valeur : <strong>${existing.count}</strong><br>
+          Nouvelle valeur : <strong>${state.todayCount}</strong></p>
+          <p>Veux-tu remplacer la session existante par la nouvelle valeur ?</p>
+        `;
+        } else {
+          bodyHTML = `
+          <p>Tu vas enregistrer ta session du <strong>${formatDateLabel(today)}</strong>.</p>
+          <p>Nombre de clics : <strong>${state.todayCount}</strong></p>
+          <p>Confirme pour ajouter cette journée au récapitulatif.</p>
+        `;
+        }
+
+        openModal({
+          title: existing ? "Mettre à jour la journée" : "Valider la journée",
+          bodyHTML,
+          footerButtons: [
+            {
+              label: "Annuler",
+              className: "btn-ghost",
+              onClick: () => closeModal(),
+            },
+            {
+              label: existing ? "Remplacer" : "Confirmer",
+              className: "btn-primary",
+              onClick: () => {
+                if (existing) {
+                  state.days[existingIndex] = {
+                    date: today,
+                    count: state.todayCount,
+                  };
+                  setMessage("Session du jour mise à jour.");
+                } else {
+                  state.days.push({ date: today, count: state.todayCount });
+                  setMessage("Session du jour enregistrée.");
+                }
+                saveState();
+                renderAll();
+                closeModal();
+              },
+            },
+          ],
+        });
+      }
+
+      function openEditModal(dayIndex) {
+        const day = state.days[dayIndex];
+        if (!day) return;
+
+        const bodyHTML = `
+        <p>Modifier le nombre de prières pour le <strong>${formatDateLabel(day.date)}</strong>.</p>
+        <label for="editCountInput">Nouveau nombre de clics</label>
+        <input id="editCountInput" type="number" min="0" inputmode="numeric" value="${day.count}" />
+      `;
+
+        openModal({
+          title: "Modifier la journée",
+          bodyHTML,
+          footerButtons: [
+            {
+              label: "Annuler",
+              className: "btn-ghost",
+              onClick: () => closeModal(),
+            },
+            {
+              label: "Enregistrer",
+              className: "btn-primary",
+              onClick: () => {
+                const input = document.getElementById("editCountInput");
+                const value = parseInt(input.value, 10);
+                if (Number.isNaN(value) || value < 0) {
+                  input.focus();
+                  input.select();
+                  return;
+                }
+                state.days[dayIndex].count = value;
+                saveState();
+                renderAll();
+                setMessage("Journée mise à jour.");
+                closeModal();
+              },
+            },
+          ],
+        });
+      }
+
+      function openDeleteModal(dayIndex) {
+        const day = state.days[dayIndex];
+        if (!day) return;
+
+        const bodyHTML = `
+        <p>Tu vas supprimer la journée du <strong>${formatDateLabel(day.date)}</strong>.</p>
+        <p>Nombre de clics enregistrés : <strong>${day.count}</strong></p>
+        <p>Cette action est définitive.</p>
+      `;
+
+        openModal({
+          title: "Supprimer la journée",
+          bodyHTML,
+          footerButtons: [
+            {
+              label: "Annuler",
+              className: "btn-ghost",
+              onClick: () => closeModal(),
+            },
+            {
+              label: "Supprimer",
+              className: "btn-danger",
+              onClick: () => {
+                state.days.splice(dayIndex, 1);
+                saveState();
+                renderAll();
+                setMessage("Journée supprimée.");
+                closeModal();
+              },
+            },
+          ],
+        });
+      }
+
+      bigCounterBtn.addEventListener("click", handleClick);
+      saveSessionBtn.addEventListener("click", handleSaveSession);
+      modalCloseBtn.addEventListener("click", closeModal);
+      modalBackdrop.addEventListener("click", (e) => {
+        if (e.target === modalBackdrop) {
+          closeModal();
+        }
+      });
+
+      window.addEventListener("load", () => {
+        todayDateLabel.textContent = formatDateLabel(getTodayISO());
+        loadState();
+        renderAll();
+      });
+    </script>
+  </body>
+</html>
